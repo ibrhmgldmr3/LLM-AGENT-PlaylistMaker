@@ -1,5 +1,14 @@
 # Müze Etiketi — görsel sistem
 
+> **Güncelleme — açık lavanta teması.** Koyu yeşil "duvar" bölgeleri (ray, üst
+> çubuk, karşılama, bölüm başlıkları, ilerleme paneli, ders başlığı, alt sekme)
+> artık açık yüzeyler; vurgu rengi indigo→mor gradyan (`--grad`, `--signal
+> #5b5ef0`), zemin `#f5f6fc`, köşeler 8/12/20px, yazı tipi tek başına
+> **Plus Jakarta Sans**. Bölgeler `--board*`/`--chalk*` değişkenlerini kendi
+> içinde açık değerlere yeniden bağlıyor (`styles.css` sonundaki "AÇIK LAVANTA
+> KATMANI"). Aşağıdaki renk/tipografi/köşe değerleri eski sistemi anlatıyor;
+> kaynak anahtarı (`--key-1..6`), bileşen dili ve davranış kuralları geçerli.
+
 Bu belge **kurulmuş olan** arayüzü tarif eder, niyeti değil. Kaynak tek yerde:
 `web/src/styles.css`. Buradaki her değer oradan okunmuştur.
 

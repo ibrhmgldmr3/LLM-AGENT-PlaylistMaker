@@ -9,8 +9,8 @@ export default {
       // ikinci bir palet tanimlamak, ikisinin sessizce ayrisacagi bir yer
       // daha yaratirdi.
       fontFamily: {
-        sans: ["Archivo", "Segoe UI", "system-ui", "sans-serif"],
-        serif: ["Literata", "Georgia", "serif"],
+        sans: ["Plus Jakarta Sans", "Segoe UI", "system-ui", "sans-serif"],
+        serif: ["Plus Jakarta Sans", "Segoe UI", "system-ui", "sans-serif"],
       },
       colors: {
         ground: "var(--ground)",

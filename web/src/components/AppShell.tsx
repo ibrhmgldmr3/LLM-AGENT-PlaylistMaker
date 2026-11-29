@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Compass, LibraryBig, LogOut, MessagesSquare, Moon, Sun, User } from "lucide-react";
+import { Compass, LibraryBig, LogOut, MessagesSquare, Moon, Sun } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useLanguage } from "../i18n";
 import type { Dict } from "../i18n/dict";
@@ -42,6 +42,14 @@ interface Props {
  * uretiliyor -- ikisini elle kopyalamak, birine eklenen bolumun digerinde
  * unutulmasi demekti.
  */
+/** `ayse.yilmaz@ornek.com` -> `AY`; tek parcali adda ilk iki harf. */
+function initials(email: string): string {
+  const name = email.split("@")[0] ?? "";
+  const parts = name.split(/[._\-+]+/).filter(Boolean);
+  const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : name.slice(0, 2);
+  return letters.toLocaleUpperCase("tr-TR") || "?";
+}
+
 export function AppShell({
   section,
   onNavigate,
@@ -85,10 +93,25 @@ export function AppShell({
 
         {email && (
           <div className="rail__foot">
-            <p className="rail__user" title={email}>
-              <User className="mr-1 inline h-3 w-3" aria-hidden />
-              {email}
-            </p>
+            <div className="usercard">
+              <span className="usercard__avatar" aria-hidden>
+                {initials(email)}
+              </span>
+              <p className="usercard__email" title={email}>
+                {email}
+              </p>
+              {onSignOut && (
+                <button
+                  type="button"
+                  className="icon-btn usercard__out"
+                  onClick={onSignOut}
+                  aria-label={t("shell.signOut")}
+                  title={t("shell.signOut")}
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </div>
         )}
       </aside>
@@ -123,7 +146,7 @@ export function AppShell({
             {onSignOut && (
               <button
                 type="button"
-                className="icon-btn"
+                className="icon-btn bar__signout"
                 onClick={onSignOut}
                 aria-label={t("shell.signOut")}
                 title={t("shell.signOut")}

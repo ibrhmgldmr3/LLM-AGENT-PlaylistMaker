@@ -116,3 +116,23 @@ export function forgetRun(runId: string): void {
   save(DONE_KEY, nextDone);
   save(TOTAL_KEY, nextTotals);
 }
+
+export interface ProgressSnapshot {
+  done: Readonly<Record<string, string[]>>;
+  totals: Readonly<Record<string, number>>;
+}
+
+let snapshotCache: ProgressSnapshot | null = null;
+
+/**
+ * Butun derslerin isaretleri tek okumada -- ana sayfadaki ozet kartlari icin.
+ * Depolar degismedikce AYNI nesne doner (`useSyncExternalStore` sarti).
+ */
+export function progressSnapshot(): ProgressSnapshot {
+  const done = doneStore();
+  const totals = totalStore();
+  if (!snapshotCache || snapshotCache.done !== done || snapshotCache.totals !== totals) {
+    snapshotCache = { done, totals };
+  }
+  return snapshotCache;
+}

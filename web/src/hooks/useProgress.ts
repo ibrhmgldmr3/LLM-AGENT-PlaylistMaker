@@ -2,9 +2,11 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import {
   completedIds,
   knownTotal,
+  progressSnapshot,
   rememberTotal,
   subscribe,
   toggleCompleted,
+  type ProgressSnapshot,
 } from "../lib/progress";
 
 const EMPTY: string[] = [];
@@ -61,4 +63,11 @@ function snapshot(runId: string): { done: number; total: number | null } {
   const next = { done, total };
   snapshots.set(runId, next);
   return next;
+}
+
+const EMPTY_PROGRESS: ProgressSnapshot = { done: {}, totals: {} };
+
+/** Butun derslerin isaretleri; ana sayfa ozeti icin. */
+export function useAllProgress(): ProgressSnapshot {
+  return useSyncExternalStore(subscribe, progressSnapshot, () => EMPTY_PROGRESS);
 }
