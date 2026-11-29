@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
 import { api, ApiError, setUnauthorizedHandler } from "./api/client";
-import type { Capabilities, CreateRunRequest, PlaylistResult } from "./api/types";
+import type { Capabilities, CreateRunRequest, PlaylistResult, RunSummary } from "./api/types";
 import { useRunStream } from "./hooks/useRunStream";
 import { RunForm } from "./features/run/RunForm";
 import { RunProgress } from "./features/run/RunProgress";
@@ -9,6 +9,7 @@ import { RunResult } from "./features/run/RunResult";
 import { HistoryList } from "./features/history/HistoryList";
 import { SignIn } from "./features/auth/SignIn";
 import { SpaceWorkspace } from "./features/learn/SpaceWorkspace";
+import { HomeDashboard } from "./features/home/HomeDashboard";
 import { AppShell, type Section } from "./components/AppShell";
 import { Note } from "./components/ui";
 import { LanguageProvider, useT } from "./i18n";
@@ -49,6 +50,14 @@ function AppRoot() {
   // izlenmedigi icin sahipsiz kaliyordu.
   const [submitting, setSubmitting] = useState(false);
   const run = useRunStream();
+  // Ana sayfa ozeti icin son ders planlari. `null` = yukleniyor.
+  const [recentRuns, setRecentRuns] = useState<RunSummary[] | null>(null);
+  const [runsTotal, setRunsTotal] = useState(0);
+  // "Deftere sor" kartindan calisma odasina tasinan soru. `nonce` her
+  // gonderimde odayi yeniden kuruyor, boylece ayni soru iki kez de sorulabilir.
+  const [pendingAsk, setPendingAsk] = useState<{ spaceId: string; question: string; nonce: number } | null>(
+    null,
+  );
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -75,6 +84,24 @@ function AppRoot() {
     // disinda hicbir sey gosterilmemeli.
     api.me().then(setSession).catch(() => setSession(null));
   }, []);
+
+  // Baslangic ekranina her donuste ve yeni bir plan bittiginde tazelenir.
+  const signedOut = Boolean(session?.auth_required && !session.signed_in);
+  useEffect(() => {
+    if (section !== "start" || signedOut) return;
+    let alive = true;
+    api
+      .listRuns(50, 0)
+      .then((body) => {
+        if (!alive) return;
+        setRecentRuns(body.items);
+        setRunsTotal(body.total);
+      })
+      .catch(() => alive && setRecentRuns([]));
+    return () => {
+      alive = false;
+    };
+  }, [section, signedOut, run.result]);
 
   const start = useCallback(
     (payload: CreateRunRequest) => {
@@ -103,6 +130,7 @@ function AppRoot() {
     // Bolum degistirirken acik ders KAPANIYOR: "Derslerim"e donunce eski
     // dersin acik kalmasi, listeye ulasmak icin iki tiklama demekti.
     if (next !== "courses") setOpenedCourse(null);
+    setPendingAsk(null);
     setSection(next);
   }, []);
 
@@ -111,6 +139,11 @@ function AppRoot() {
   const busy = submitting || run.state === "running";
   const running = run.state === "running";
   const ragOn = capabilities?.rag_available !== false;
+
+  const askFromHome = (spaceId: string, question: string) => {
+    setPendingAsk({ spaceId, question, nonce: Date.now() });
+    setSection("room");
+  };
   const sections: Section[] = ragOn ? ["start", "courses", "room"] : ["start", "courses"];
 
   if (session?.auth_required && !session.signed_in) {
@@ -158,7 +191,12 @@ function AppRoot() {
     >
       {section === "start" && (
         <div className="stack stack--loose">
-          <RunForm capabilities={capabilities} busy={busy} onSubmit={start} />
+          <RunForm
+            capabilities={capabilities}
+            busy={busy}
+            onSubmit={start}
+            showRoute={recentRuns !== null && recentRuns.length === 0}
+          />
 
           {submitError && (
             <Note tone="danger" role="alert" title={t("app.startFailed")}>
@@ -194,6 +232,18 @@ function AppRoot() {
               <RunResult result={run.result} />
             </div>
           )}
+
+          {!running && !run.result && (
+            <HomeDashboard
+              runs={recentRuns}
+              runsTotal={runsTotal}
+              ragOn={ragOn}
+              onOpenPlan={openCourse}
+              onViewAllPlans={() => navigate("courses")}
+              onAsk={askFromHome}
+              onOpenRoom={() => navigate("room")}
+            />
+          )}
         </div>
       )}
 
@@ -204,7 +254,13 @@ function AppRoot() {
           <HistoryList onOpen={openCourse} onCreate={() => navigate("start")} />
         ))}
 
-      {section === "room" && <SpaceWorkspace />}
+      {section === "room" && (
+        <SpaceWorkspace
+          key={pendingAsk?.nonce ?? "room"}
+          initialSpaceId={pendingAsk?.spaceId}
+          initialQuestion={pendingAsk?.question}
+        />
+      )}
     </AppShell>
   );
 }

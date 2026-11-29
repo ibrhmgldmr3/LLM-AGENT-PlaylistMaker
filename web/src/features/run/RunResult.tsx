@@ -1,10 +1,13 @@
 import {
   ArrowUpRight,
   Check,
+  Clock,
   Download,
   FileJson,
   ListChecks,
+  ListVideo,
   NotebookPen,
+  Play,
   ScrollText,
   Trophy,
   Video,
@@ -89,7 +92,7 @@ function ScoreBreakdown({ item }: { item: Recommendation }) {
       <div className="scores">
         {rows.map(([key, value]) => (
           <div className="score" key={key}>
-            <span className="score__name">{SCORE_LABEL[key] ?? key}</span>
+            <span className="score__name">{SCORE_LABEL[key] ? t(SCORE_LABEL[key]) : key}</span>
             <span className="score__val">{value.toFixed(2)}</span>
             <span className="score__bar">
               <span style={{ width: peak > 0 ? `${(value / peak) * 100}%` : "0%" }} />
@@ -133,7 +136,7 @@ function StudyNoteBody({ note }: { note: StudyNote }) {
         </p>
         {isAsr && (
           <span className="tag tag--chalk" title={note.transcript_backend ?? "Whisper ASR"}>
-            ASR Transkripti
+            {t("result.asrTranscript")}
           </span>
         )}
       </div>
@@ -161,7 +164,8 @@ function Unit({
   const weak = isWeakMatch(item);
   const duration = formatDuration(item.video.duration_sec, t);
   const subscribers = formatCount(item.video.subscriber_count, lang);
-  const transcript = TRANSCRIPT_LABEL[item.transcript_status];
+  const transcriptKey = TRANSCRIPT_LABEL[item.transcript_status];
+  const transcript = transcriptKey ? t(transcriptKey) : null;
 
   return (
     <article
@@ -188,7 +192,23 @@ function Unit({
 
       <div className="min-w-0">
         <div className="unit__head">
-          <div className="min-w-0">
+          <div className="unit__lead">
+            <a
+              className="unit__thumb"
+              href={item.video.url}
+              target="_blank"
+              rel="noreferrer"
+              tabIndex={-1}
+              aria-hidden
+            >
+              <img
+                src={`https://i.ytimg.com/vi/${item.video.video_id}/mqdefault.jpg`}
+                alt=""
+                loading="lazy"
+              />
+              {duration && <span className="unit__thumb-time">{duration}</span>}
+            </a>
+            <div className="min-w-0">
             {/* Basligin kendisi ALT KONU: ders planinda ogrenilecek sey odur,
                 video yalnizca o dersin malzemesi. Eskiden video basligi one
                 cikiyor, plan bir arama sonucu listesi gibi okunuyordu. */}
@@ -200,12 +220,13 @@ function Unit({
             <p className="unit__meta">
               {item.video.channel && <span>{item.video.channel}</span>}
               {item.video.channel && subscribers && <span className="dot" aria-hidden />}
-              {subscribers && <span>{subscribers} abone</span>}
+              {subscribers && <span>{t("result.subscribers", { n: subscribers })}</span>}
               {duration && <span className="dot" aria-hidden />}
               {duration && <span>{duration}</span>}
               {transcript && <span className="dot" aria-hidden />}
               {transcript && <span>{transcript}</span>}
             </p>
+            </div>
           </div>
           {weak && <span className="tag tag--warn">{t("result.weakMatch")}</span>}
         </div>
@@ -219,7 +240,7 @@ function Unit({
             target="_blank"
             rel="noreferrer"
           >
-            Dersi izle
+            {t("result.watchLesson")}
             <ArrowUpRight className="h-4 w-4" aria-hidden />
           </a>
           <button type="button" className="btn btn--quiet" onClick={onToggle}>
@@ -293,6 +314,10 @@ export function RunResult({ result }: { result: PlaylistResult }) {
     t,
   );
   const remaining = total - doneCount;
+  // Kapak: henuz izlenmemis ILK ders -- kullanicinin kaldigi yer.
+  const cover =
+    result.recommendations.find((item) => !completed.includes(item.video.video_id)) ??
+    result.recommendations[0];
   // Yalnizca GERCEKTEN uretilmis notlar sayiliyor: transkripti olmadigi icin
   // uretilmeyen ya da hata alan notlari saymak, olmayan bir seyi vaat ederdi.
   const noteCount = result.study_notes.filter((note) => note.status === "available").length;
@@ -306,12 +331,39 @@ export function RunResult({ result }: { result: PlaylistResult }) {
       ))}
 
       <header className="course__head">
-        <div className="min-w-0">
+        {cover && (
+          <a
+            className="course__cover"
+            href={cover.video.url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t("home.openVideo", { title: cover.video.title })}
+          >
+            <img src={`https://i.ytimg.com/vi/${cover.video.video_id}/hqdefault.jpg`} alt="" />
+            <span className="course__cover-play" aria-hidden>
+              <Play className="h-5 w-5" />
+            </span>
+          </a>
+        )}
+        <div className="course__info min-w-0">
           <h2 className="course__title">{result.topic}</h2>
           <div className="course__facts">
-            <span className="tag tag--chalk">{t("result.lessons", { n: total })}</span>
-            {totalTime && <span className="tag tag--chalk">{totalTime}</span>}
-            {noteCount > 0 && <span className="tag tag--chalk">{t("result.notes", { n: noteCount })}</span>}
+            <span className="home-fact">
+              <ListVideo className="h-4 w-4" aria-hidden />
+              {t("result.lessons", { n: total })}
+            </span>
+            {totalTime && (
+              <span className="home-fact">
+                <Clock className="h-4 w-4" aria-hidden />
+                {totalTime}
+              </span>
+            )}
+            {noteCount > 0 && (
+              <span className="home-fact">
+                <NotebookPen className="h-4 w-4" aria-hidden />
+                {t("result.notes", { n: noteCount })}
+              </span>
+            )}
           </div>
         </div>
 

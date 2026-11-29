@@ -4,11 +4,50 @@ import { api } from "../../api/client";
 import type { RunSummary } from "../../api/types";
 import { Empty, Meter, Note } from "../../components/ui";
 import { formatDateTime } from "../../lib/format";
-import { forgetRun } from "../../lib/progress";
+import { forgetRun, rememberTotal } from "../../lib/progress";
 import { useRunProgress } from "../../hooks/useProgress";
 import { useLanguage, useT } from "../../i18n";
 
 const PAGE_SIZE = 10;
+
+/**
+ * Liste ozeti kapak bilgisini tasimiyor; her ders bir kez yukleniyor ve
+ * sonuc oturum boyunca bellekte kaliyor. Ayni istekle unite sayisi da
+ * ogreniliyor, boylece hic acilmamis bir dersin ilerleme cubugu da gorunuyor.
+ */
+const covers = new Map<string, Promise<string | null>>();
+
+function loadCover(runId: string): Promise<string | null> {
+  let pending = covers.get(runId);
+  if (!pending) {
+    pending = api
+      .getRun(runId)
+      .then((body) => {
+        const items = body.result?.recommendations ?? [];
+        if (items.length) rememberTotal(runId, items.length);
+        return items[0]?.video.video_id ?? null;
+      })
+      .catch(() => {
+        covers.delete(runId);
+        return null;
+      });
+    covers.set(runId, pending);
+  }
+  return pending;
+}
+
+function useCover(runId: string, enabled: boolean): string | null {
+  const [videoId, setVideoId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    void loadCover(runId).then((id) => alive && setVideoId(id));
+    return () => {
+      alive = false;
+    };
+  }, [runId, enabled]);
+  return videoId;
+}
 
 function CourseRow({
   item,
@@ -22,12 +61,24 @@ function CourseRow({
   const { t, lang } = useLanguage();
   const progress = useRunProgress(item.run_id);
   const finished = progress.total !== null && progress.done >= progress.total;
+  const cover = useCover(item.run_id, item.is_complete);
 
   return (
     <article className="course-row">
-      <span className="course-row__mark" aria-hidden>
-        {finished ? <GraduationCap className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />}
-      </span>
+      {cover ? (
+        <span className="course-row__cover" aria-hidden>
+          <img src={`https://i.ytimg.com/vi/${cover}/mqdefault.jpg`} alt="" loading="lazy" />
+          {finished && (
+            <span className="course-row__badge">
+              <GraduationCap className="h-3.5 w-3.5" />
+            </span>
+          )}
+        </span>
+      ) : (
+        <span className="course-row__mark" aria-hidden>
+          {finished ? <GraduationCap className="h-4 w-4" /> : <BookOpen className="h-4 w-4" />}
+        </span>
+      )}
 
       <div className="course-row__body min-w-0">
         <h3 className="course-row__title">{item.topic}</h3>
@@ -115,6 +166,7 @@ export function HistoryList({
         // Ders gidince ilerlemesi de gitmeli; yoksa tarayicidaki depo
         // silinmis derslerin kayitlariyla sonsuza kadar buyur.
         forgetRun(runId);
+        covers.delete(runId);
         load(offset);
       })
       .catch((exception: Error) => setError(exception.message));

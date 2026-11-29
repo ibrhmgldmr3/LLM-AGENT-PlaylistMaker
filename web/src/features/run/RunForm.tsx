@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ChevronDown, Play, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import type { Capabilities, CreateRunRequest, Difficulty, Freshness, Language } from "../../api/types";
 import { Note, Spinner } from "../../components/ui";
 import { useT } from "../../i18n";
@@ -9,6 +9,8 @@ interface Props {
   capabilities: Capabilities | null;
   busy: boolean;
   onSubmit: (payload: CreateRunRequest) => void;
+  /** Gonderim sonrasi guzergah onizlemesi; ana sayfada plan varsa gizlenir. */
+  showRoute?: boolean;
 }
 
 /**
@@ -61,7 +63,20 @@ function Check({
   );
 }
 
-export function RunForm({ capabilities, busy, onSubmit }: Props) {
+/** Soru icindeki tek kelimeyi vurgular; kelime bulunamazsa metin oldugu gibi kalir. */
+function Emphasis({ text, word }: { text: string; word: string }) {
+  const at = word ? text.indexOf(word) : -1;
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <span className="start__q-em">{word}</span>
+      {text.slice(at + word.length)}
+    </>
+  );
+}
+
+export function RunForm({ capabilities, busy, onSubmit, showRoute = true }: Props) {
   const t = useT();
   const outOfRuns = capabilities?.runs_remaining_today === 0;
   // Ortak kapasite kullanicinin kendi hakkindan BAGIMSIZ: hakki olsa bile
@@ -99,12 +114,15 @@ export function RunForm({ capabilities, busy, onSubmit }: Props) {
     <form className="start" onSubmit={submit}>
       <div className="stack stack--tight">
         <h2 className="start__q">
-          <label htmlFor="topic">{t("start.q")}</label>
+          <label htmlFor="topic">
+            <Emphasis text={t("start.q")} word={t("start.qEm")} />
+          </label>
         </h2>
         <p className="start__sub">{t("start.sub")}</p>
       </div>
 
       <div className="start__ask">
+        <Search className="start__ask-icon h-5 w-5" aria-hidden />
         <input
           id="topic"
           type="text"
@@ -114,8 +132,9 @@ export function RunForm({ capabilities, busy, onSubmit }: Props) {
           onChange={(event) => setTopic(event.target.value)}
         />
         <button type="submit" className="btn btn--primary btn--lg" disabled={blocked}>
-          {busy ? <Spinner /> : <Play className="h-4 w-4" aria-hidden />}
+          {busy ? <Spinner /> : null}
           {busy ? t("start.submitting") : t("start.submit")}
+          {!busy && <ArrowRight className="h-4 w-4" aria-hidden />}
         </button>
       </div>
 
@@ -271,7 +290,7 @@ export function RunForm({ capabilities, busy, onSubmit }: Props) {
           buydu: salon rengi anahtari ekranda hic kaynak yokken ogretilemez,
           ogretilseydi kullanici ilk gercek kaynakta yanlis cikacak bir sey
           ezberlerdi. */}
-      {!busy && (
+      {!busy && showRoute && (
         <div className="start__route">
           <span className="start__route-label" id="route-preview-label">
             {t("start.routeLabel")}

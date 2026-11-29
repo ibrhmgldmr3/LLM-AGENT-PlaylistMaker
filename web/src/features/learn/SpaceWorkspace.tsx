@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
@@ -813,13 +813,30 @@ function AddSources({
 
 /* --------------------------------------------------------------- defter detayı */
 
-function NotebookDetail({ spaceId, onBack }: { spaceId: string; onBack: () => void }) {
+function NotebookDetail({
+  spaceId,
+  onBack,
+  initialQuestion,
+}: {
+  spaceId: string;
+  onBack: () => void;
+  initialQuestion?: string;
+}) {
   const t = useT();
   const rag = useVideoRAG(spaceId);
   const [startSecond, setStartSecond] = useState(0);
   const [activeTab, setActiveTab] = useState<"transcript" | "moments">("transcript");
   const ingesting = rag.ingestJob.state === "running";
   const ready = Boolean(rag.space && rag.space.chunk_count > 0);
+
+  // Ana sayfadan gelen soru: defter yuklenince BIR KEZ soruluyor. Defter bos
+  // ise sorulmuyor -- kullanici once kaynak eklemesi gerektigini goruyor.
+  const askedInitial = useRef(false);
+  useEffect(() => {
+    if (!initialQuestion || askedInitial.current || !ready) return;
+    askedInitial.current = true;
+    void rag.ask(initialQuestion);
+  }, [initialQuestion, ready, rag]);
 
   // Secili kaynaga ait alintilar, sohbetin tamamindan toplaniyor: kullanici
   // bir videoya donduğunde o videoda daha once isaretlenmis anlari bulur.
@@ -1035,9 +1052,16 @@ function NotebookDetail({ spaceId, onBack }: { spaceId: string; onBack: () => vo
 
 /* ------------------------------------------------------------------- dış kabuk */
 
-export function SpaceWorkspace() {
+export function SpaceWorkspace({
+  initialSpaceId,
+  initialQuestion,
+}: {
+  /** Ana sayfadaki "Deftere sor" kartindan gelindiginde acilacak defter. */
+  initialSpaceId?: string;
+  initialQuestion?: string;
+} = {}) {
   const playlist = usePlaylist();
-  const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(null);
+  const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(initialSpaceId ?? null);
   const [createOpen, setCreateOpen] = useState(false);
 
   const selectedSpace = useMemo(
@@ -1055,7 +1079,11 @@ export function SpaceWorkspace() {
       <CreateNotebookDialog open={createOpen} onOpenChange={setCreateOpen} onCreate={createSpace} />
 
       {selectedSpaceId && selectedSpace ? (
-        <NotebookDetail spaceId={selectedSpaceId} onBack={() => setSelectedSpaceId(null)} />
+        <NotebookDetail
+          spaceId={selectedSpaceId}
+          onBack={() => setSelectedSpaceId(null)}
+          initialQuestion={selectedSpaceId === initialSpaceId ? initialQuestion : undefined}
+        />
       ) : (
         <div className="stack">
           {playlist.error && (
